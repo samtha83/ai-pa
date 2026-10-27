@@ -5,7 +5,13 @@ from sqlalchemy import engine_from_config, pool
 
 from app.core.config import get_settings
 from app.db.base import Base
-from app.models import Client, DemoSession, Provider, ProviderPreferences  # noqa: F401
+from app.models import (  # noqa: F401
+    Client,
+    DemoSession,
+    Provider,
+    ProviderPreferences,
+    SessionInput,
+)
 
 
 config = context.config

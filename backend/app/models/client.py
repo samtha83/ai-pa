@@ -1,7 +1,16 @@
 from datetime import datetime
 from uuid import uuid4
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, JSON, String, func
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    JSON,
+    String,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -12,6 +21,7 @@ class Client(Base):
     __table_args__ = (
         CheckConstraint("status IN ('active', 'inactive')", name="ck_clients_status"),
         Index("ix_clients_provider_id", "provider_id"),
+        UniqueConstraint("id", "provider_id", name="uq_clients_id_provider_id"),
     )
 
     id: Mapped[str] = mapped_column(
