@@ -1,29 +1,17 @@
-# Current Feature: Session Input Model
+# Current Feature
 
 
 ## Status
 
-Completed
+Not Started
 
 ## Goals
 
-- Define and persist session-input records linked to a client and provider.
-- Support raw text and transcript file references with creation time, processing status, and source checksum/reference metadata.
-- Enforce provider scoping in repository operations and reject mismatched client ownership.
-- Cover persistence, defaults, input variants, and cross-provider isolation with tests.
+<!-- Goals & requirements -->
 
 ## Notes
 
-- Feature spec: `context/features/phase3-feature1-session-input-model.md`.
-- Branch: `feature-session-input-model`.
-- Non-goals: capture/upload UI, summary generation/review, and external storage or transcription integrations.
-- Implementation order: model and migration; provider-scoped repository methods; focused persistence and scope tests.
-- Implemented the session input model and SQLite migration, provider-scoped create/list/get/status operations, source validation, and regression coverage.
-- Raw text receives an automatic SHA-256 checksum; transcript references preserve optional checksum and metadata.
-- Added a SQLite engine connection hook to enable foreign-key enforcement and a regression test proving the database rejects a direct mismatched client/provider insert.
-- Verified the focused session-input/migration tests (11 passed) and full backend suite (48 passed); only the existing Starlette/httpx deprecation warning remains.
-- Review verdict: Ready to complete; database-level ownership enforcement and the regression test close the identified review issue.
-- Preserve existing uncommitted worktree changes; do not stage or modify unrelated files.
+<!-- Any extra notes -->
 
 ## History
 
@@ -97,3 +85,7 @@ Completed
   - Validated every update field before mutation to prevent partial session changes when an unsupported field is supplied.
   - Added an internal provider repository create operation without adding a profile creation API or UI.
   - Verified 7 repository tests and all 38 backend tests pass.
+- Completed: Session Input Model
+  - Added the provider-scoped session input model, migration, and repository operations for raw text and transcript file references, including processing status and source metadata.
+  - Enforced client/provider ownership with a composite database foreign key and enabled SQLite foreign-key enforcement on application connections.
+  - Added persistence, validation, migration, isolation, and database-constraint regression tests; all 48 backend tests pass.
