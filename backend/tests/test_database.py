@@ -10,6 +10,7 @@ def test_migrations_create_isolated_provider_schema(migration_database: str):
         "demo_sessions",
         "provider_preferences",
         "clients",
+        "session_inputs",
         "alembic_version",
     }.issubset(
         inspector.get_table_names()
@@ -62,3 +63,33 @@ def test_migrations_create_isolated_provider_schema(migration_database: str):
     assert {index["name"] for index in inspector.get_indexes("clients")} == {
         "ix_clients_provider_id"
     }
+    assert ("id", "provider_id") in {
+        tuple(constraint["column_names"])
+        for constraint in inspector.get_unique_constraints("clients")
+    }
+
+    session_input_columns = {
+        column["name"] for column in inspector.get_columns("session_inputs")
+    }
+    assert {
+        "id",
+        "client_id",
+        "provider_id",
+        "input_type",
+        "raw_text",
+        "file_reference",
+        "checksum",
+        "reference_metadata",
+        "processing_status",
+        "created_at",
+    }.issubset(session_input_columns)
+    session_input_foreign_keys = inspector.get_foreign_keys("session_inputs")
+    assert any(
+        foreign_key["referred_table"] == "clients"
+        and foreign_key["constrained_columns"] == ["client_id", "provider_id"]
+        and foreign_key["referred_columns"] == ["id", "provider_id"]
+        for foreign_key in session_input_foreign_keys
+    )
+    assert {
+        index["name"] for index in inspector.get_indexes("session_inputs")
+    } == {"ix_session_inputs_provider_client_created"}

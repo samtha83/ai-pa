@@ -1,17 +1,29 @@
-# Current Feature
+# Current Feature: Session Input Model
 
 
 ## Status
 
-Not Started
+Completed
 
 ## Goals
 
-<!-- Goals & requirements -->
+- Define and persist session-input records linked to a client and provider.
+- Support raw text and transcript file references with creation time, processing status, and source checksum/reference metadata.
+- Enforce provider scoping in repository operations and reject mismatched client ownership.
+- Cover persistence, defaults, input variants, and cross-provider isolation with tests.
 
 ## Notes
 
-<!-- Any extra notes -->
+- Feature spec: `context/features/phase3-feature1-session-input-model.md`.
+- Branch: `feature-session-input-model`.
+- Non-goals: capture/upload UI, summary generation/review, and external storage or transcription integrations.
+- Implementation order: model and migration; provider-scoped repository methods; focused persistence and scope tests.
+- Implemented the session input model and SQLite migration, provider-scoped create/list/get/status operations, source validation, and regression coverage.
+- Raw text receives an automatic SHA-256 checksum; transcript references preserve optional checksum and metadata.
+- Added a SQLite engine connection hook to enable foreign-key enforcement and a regression test proving the database rejects a direct mismatched client/provider insert.
+- Verified the focused session-input/migration tests (11 passed) and full backend suite (48 passed); only the existing Starlette/httpx deprecation warning remains.
+- Review verdict: Ready to complete; database-level ownership enforcement and the regression test close the identified review issue.
+- Preserve existing uncommitted worktree changes; do not stage or modify unrelated files.
 
 ## History
 
