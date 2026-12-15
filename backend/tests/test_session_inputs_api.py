@@ -100,6 +100,130 @@ def test_session_input_api_rejects_invalid_capture(session_inputs_client: TestCl
     assert empty.status_code == 422
 
 
+def test_transcript_middleware_rejects_oversized_content_length_before_app():
+    called = False
+
+    async def downstream_app(scope, receive, send):
+        nonlocal called
+        called = True
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b"ok"})
+
+    import re
+
+    from app.main import TranscriptUploadLimitMiddleware
+
+    route_pattern = re.compile(r"^/api/v1/clients/[^/]+/session-inputs/file$")
+    client = TestClient(
+        TranscriptUploadLimitMiddleware(
+            downstream_app,
+            max_file_bytes=4,
+            multipart_envelope_bytes=2,
+            route_pattern=route_pattern,
+        )
+    )
+    response = client.post(
+        "/api/v1/clients/client-a/session-inputs/file",
+        content=b"1234567",
+        headers={"content-length": "7"},
+    )
+
+    assert response.status_code == 413
+    assert response.json()["error"]["message"] == "Transcript file is too large."
+    assert not called
+
+
+def test_transcript_middleware_allows_multipart_envelope_near_file_limit():
+    called = False
+
+    async def downstream_app(scope, receive, send):
+        nonlocal called
+        called = True
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b"ok"})
+
+    import re
+
+    from app.main import TranscriptUploadLimitMiddleware
+
+    route_pattern = re.compile(r"^/api/v1/clients/[^/]+/session-inputs/file$")
+    client = TestClient(
+        TranscriptUploadLimitMiddleware(
+            downstream_app,
+            max_file_bytes=4,
+            multipart_envelope_bytes=2,
+            route_pattern=route_pattern,
+        )
+    )
+    response = client.post(
+        "/api/v1/clients/client-a/session-inputs/file",
+        content=b"123456",
+        headers={"content-length": "6"},
+    )
+
+    assert response.status_code == 200
+    assert called
+
+
+def test_create_app_builds_upload_limit_route_from_custom_api_prefix(monkeypatch):
+    from types import SimpleNamespace
+
+    import app.main as main_module
+
+    settings = SimpleNamespace(
+        APP_VERSION="test",
+        CORS_ORIGINS=["http://localhost:3000"],
+        API_PREFIX="/custom",
+        MAX_TRANSCRIPT_UPLOAD_BYTES=4,
+        MAX_MULTIPART_ENVELOPE_BYTES=2,
+    )
+    monkeypatch.setattr(main_module, "get_settings", lambda: settings)
+    monkeypatch.setattr(main_module, "ensure_demo_provider", lambda: None)
+
+    test_app = main_module.create_app()
+    upload_middleware = next(
+        middleware
+        for middleware in test_app.user_middleware
+        if middleware.cls is main_module.TranscriptUploadLimitMiddleware
+    )
+
+    route_pattern = upload_middleware.kwargs["route_pattern"]
+    assert route_pattern.match("/custom/clients/client-a/session-inputs/file")
+    assert not route_pattern.match("/api/v1/clients/client-a/session-inputs/file")
+
+
+def test_transcript_middleware_supports_custom_api_prefix():
+    called = False
+
+    async def downstream_app(scope, receive, send):
+        nonlocal called
+        called = True
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b"ok"})
+
+    import re
+
+    from app.main import TranscriptUploadLimitMiddleware
+
+    route_pattern = re.compile(r"^/custom/clients/[^/]+/session-inputs/file$")
+    client = TestClient(
+        TranscriptUploadLimitMiddleware(
+            downstream_app,
+            max_file_bytes=4,
+            multipart_envelope_bytes=2,
+            route_pattern=route_pattern,
+        )
+    )
+    response = client.post(
+        "/custom/clients/client-a/session-inputs/file",
+        content=b"1234567",
+        headers={"content-length": "7"},
+    )
+
+    assert response.status_code == 413
+    assert not called
+
+
 def test_session_input_api_rejects_cross_provider_client(session_inputs_client: TestClient):
     text = session_inputs_client.post(
         "/api/v1/clients/input-client-b/session-inputs/text",
@@ -139,6 +263,27 @@ def test_session_input_api_rejects_oversized_transcript(session_inputs_client: T
 
     assert response.status_code == 413
     assert response.json()["error"]["message"] == "Transcript file is too large."
+
+
+def test_session_input_api_returns_safe_error_and_no_record_on_save_failure(
+    session_inputs_client: TestClient,
+    monkeypatch,
+):
+    import app.api.v1.session_inputs as session_inputs_api
+
+    def fail_save(*args, **kwargs):
+        raise RuntimeError("sensitive internal details")
+
+    monkeypatch.setattr(session_inputs_api, "create_file_session_input", fail_save)
+
+    response = session_inputs_client.post(
+        "/api/v1/clients/input-client-a/session-inputs/file",
+        files={"transcript": ("session.txt", b"Session transcript", "text/plain")},
+    )
+
+    assert response.status_code == 500
+    assert response.json()["error"]["message"] == "Unable to save transcript file."
+    assert "sensitive" not in response.text
 
 
 def test_session_input_api_requires_authentication():

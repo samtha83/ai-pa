@@ -16,6 +16,7 @@ class Settings(BaseSettings):
         Path(__file__).resolve().parents[3] / "data" / "uploads" / "transcripts"
     )
     MAX_TRANSCRIPT_UPLOAD_BYTES: int = 10 * 1024 * 1024
+    MAX_MULTIPART_ENVELOPE_BYTES: int = 64 * 1024
     ALLOWED_TRANSCRIPT_EXTENSIONS: list[str] = ["txt", "md", "vtt"]
 
     model_config = SettingsConfigDict(

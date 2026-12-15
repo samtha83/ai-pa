@@ -53,7 +53,7 @@ def create_file_session_input(
     upload_dir = Path(settings.TRANSCRIPT_UPLOAD_DIR) / provider_id / client_id
     upload_dir.mkdir(parents=True, exist_ok=True)
     stored_path = upload_dir / stored_name
-    reference = str(Path("data") / "uploads" / "transcripts" / provider_id / client_id / stored_name)
+    storage_key = str(Path(provider_id) / client_id / stored_name)
 
     checksum = hashlib.sha256(content).hexdigest()
     try:
@@ -62,12 +62,13 @@ def create_file_session_input(
             provider_id,
             client_id,
             input_type="file_reference",
-            file_reference=reference,
+            file_reference=storage_key,
             checksum=checksum,
             reference_metadata={
                 "original_name": original_name,
                 "content_type": content_type,
                 "size_bytes": len(content),
+                "storage_key": storage_key,
             },
         )
     except Exception:

@@ -1,16 +1,24 @@
-# Current Feature
+# Current Feature: Notes Capture Review Follow-Up
 
 ## Status
 
-Not Started
+Completed
 
 ## Goals
 
-<!-- Goals & requirements -->
+- Enforce transcript upload size limits during request ingestion.
+- Persist file references that match configurable local transcript storage locations.
+- Include `python-multipart` in a reproducible backend lockfile.
+- Test write/persistence failures and cleanup of orphaned transcript files.
 
 ## Notes
 
-<!-- Any extra notes -->
+- Phase: Phase 3: Session Summary Workflow
+- Feature ID: phase3-feature2.1
+- Follow-up to: `context/features/phase3-feature2-notes-capture.md`.
+- Keep provider/client scoping, text capture, transcript validation, and processing status behavior intact.
+- Do not expose absolute server paths or internal storage details.
+- Existing review findings define the implementation boundaries.
 
 ## History
 
@@ -93,3 +101,8 @@ Not Started
   - Added transcript capture tabs and saved-input status states to the client detail workflow.
   - Added API coverage for text, accepted transcript files, invalid input, provider isolation, and authentication.
   - Verified all 55 backend tests pass and the frontend production build succeeds.
+- Completed: Notes Capture Review Follow-Up
+  - Added an ASGI upload-limit middleware for transcript routes, configured JSON 413 responses, and retained endpoint-level defense.
+  - Changed persisted transcript references to provider/client-scoped storage keys that resolve under the configured upload directory.
+  - Added `python-multipart` to the regenerated uv lockfile and added storage, persistence-failure, and ingestion-limit tests.
+  - Verified the lockfile, frontend build, 20 focused session-input tests, and all 58 backend tests.

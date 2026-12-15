@@ -214,6 +214,41 @@ def test_session_input_repository_rejects_invalid_checksum_and_status(
     assert repository.get("provider-a", saved.id).processing_status == "pending"
 
 
+def test_file_service_uses_configured_storage_and_persisted_storage_key(
+    session_input_repository_session: Session,
+    tmp_path,
+    monkeypatch,
+):
+    from types import SimpleNamespace
+
+    client = session_input_repository_session.scalar(
+        select(Client).where(Client.provider_id == "provider-a")
+    )
+    assert client is not None
+
+    monkeypatch.setattr(
+        "app.services.session_input.get_settings",
+        lambda: SimpleNamespace(TRANSCRIPT_UPLOAD_DIR=str(tmp_path)),
+    )
+
+    saved = create_file_session_input(
+        session_input_repository_session,
+        "provider-a",
+        client.id,
+        original_name="session.txt",
+        content_type="text/plain",
+        content=b"session transcript",
+    )
+
+    assert saved is not None
+    assert saved.file_reference is not None
+    assert saved.file_reference.startswith("provider-a/")
+    assert saved.file_reference.endswith(".txt")
+    stored_file = tmp_path / saved.file_reference
+    assert stored_file.is_file()
+    assert saved.reference_metadata["storage_key"] == saved.file_reference
+
+
 def test_file_service_removes_partial_upload_when_persistence_fails(
     session_input_repository_session: Session,
     tmp_path,

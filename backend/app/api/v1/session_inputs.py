@@ -91,14 +91,20 @@ async def create_file_input(
     if size == 0:
         raise HTTPException(status_code=422, detail="Transcript file cannot be empty.")
 
-    saved = create_file_session_input(
-        session,
-        current_provider["provider_id"],
-        client_id,
-        original_name=original_name,
-        content_type=content_type,
-        content=b"".join(chunks),
-    )
+    try:
+        saved = create_file_session_input(
+            session,
+            current_provider["provider_id"],
+            client_id,
+            original_name=original_name,
+            content_type=content_type,
+            content=b"".join(chunks),
+        )
+    except Exception:
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to save transcript file.",
+        )
     if saved is None:
         raise HTTPException(status_code=404, detail="Client not found.")
     return SessionInputRead.model_validate(saved)

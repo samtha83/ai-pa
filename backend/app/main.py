@@ -1,3 +1,4 @@
+import re
 import uuid
 
 from fastapi import FastAPI, Request
@@ -16,6 +17,86 @@ from app.core.config import get_settings
 from app.db.seed import ensure_demo_provider
 
 
+class TranscriptUploadLimitMiddleware:
+    def __init__(
+        self,
+        app,
+        max_file_bytes: int,
+        multipart_envelope_bytes: int,
+        route_pattern: re.Pattern[str],
+    ) -> None:
+        self.app = app
+        self.max_file_bytes = max_file_bytes
+        self.max_body_bytes = max_file_bytes + multipart_envelope_bytes
+        self.route_pattern = route_pattern
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http" or scope["method"] != "POST":
+            await self.app(scope, receive, send)
+            return
+
+        path = scope.get("path", "")
+        if not self.route_pattern.match(path):
+            await self.app(scope, receive, send)
+            return
+
+        content_length = 0
+        for header_name, header_value in scope.get("headers", []):
+            if header_name.lower() == b"content-length":
+                try:
+                    content_length = int(header_value)
+                except ValueError:
+                    content_length = 0
+
+        if content_length > self.max_body_bytes:
+            response = JSONResponse(
+                status_code=413,
+                content={
+                    "error": {
+                        "code": "payload_too_large",
+                        "message": "Transcript file is too large.",
+                    }
+                },
+            )
+            await response(scope, receive, send)
+            return
+
+        messages = []
+        body_size = 0
+        while True:
+            message = await receive()
+            messages.append(message)
+            if message["type"] != "http.request":
+                break
+            body_size += len(message.get("body", b""))
+            if body_size > self.max_body_bytes:
+                response = JSONResponse(
+                    status_code=413,
+                    content={
+                        "error": {
+                            "code": "payload_too_large",
+                            "message": "Transcript file is too large.",
+                        }
+                    },
+                )
+                await response(scope, receive, send)
+                return
+            if not message.get("more_body", False):
+                break
+
+        index = 0
+
+        async def replay_receive():
+            nonlocal index
+            if index >= len(messages):
+                return {"type": "http.disconnect"}
+            message = messages[index]
+            index += 1
+            return message
+
+        await self.app(scope, replay_receive, send)
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
@@ -24,6 +105,16 @@ def create_app() -> FastAPI:
         description="Local backend API for the AI Personal Assistant MVP",
     )
 
+    transcript_route = re.compile(
+        rf"^{re.escape(settings.API_PREFIX.rstrip('/'))}"
+        r"/clients/[^/]+/session-inputs/file$"
+    )
+    app.add_middleware(
+        TranscriptUploadLimitMiddleware,
+        max_file_bytes=settings.MAX_TRANSCRIPT_UPLOAD_BYTES,
+        multipart_envelope_bytes=settings.MAX_MULTIPART_ENVELOPE_BYTES,
+        route_pattern=transcript_route,
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.CORS_ORIGINS,
