@@ -10,6 +10,7 @@ from app.db.base import Base
 from app.db.session import _create_database_engine
 from app.models import Client, Provider, SessionInput
 from app.repositories import SessionInputRepository
+from app.services.session_input import create_file_session_input
 
 
 @pytest.fixture
@@ -211,3 +212,39 @@ def test_session_input_repository_rejects_invalid_checksum_and_status(
         repository.update_processing_status("provider-a", saved.id, "unknown")
 
     assert repository.get("provider-a", saved.id).processing_status == "pending"
+
+
+def test_file_service_removes_partial_upload_when_persistence_fails(
+    session_input_repository_session: Session,
+    tmp_path,
+    monkeypatch,
+):
+    from types import SimpleNamespace
+
+    client = session_input_repository_session.scalar(
+        select(Client).where(Client.provider_id == "provider-a")
+    )
+    assert client is not None
+
+    monkeypatch.setattr(
+        "app.services.session_input.get_settings",
+        lambda: SimpleNamespace(TRANSCRIPT_UPLOAD_DIR=str(tmp_path)),
+    )
+
+    def fail_persistence(*args, **kwargs):
+        raise RuntimeError("database unavailable")
+
+    monkeypatch.setattr(SessionInputRepository, "create", fail_persistence)
+
+    with pytest.raises(RuntimeError, match="database unavailable"):
+        create_file_session_input(
+            session_input_repository_session,
+            "provider-a",
+            client.id,
+            original_name="session.txt",
+            content_type="text/plain",
+            content=b"sensitive transcript",
+        )
+
+    assert not [path for path in tmp_path.rglob("*") if path.is_file()]
+    assert session_input_repository_session.scalar(select(SessionInput)) is None

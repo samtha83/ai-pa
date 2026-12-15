@@ -12,6 +12,11 @@ class Settings(BaseSettings):
     APP_VERSION: str = "0.1.0"
     DATABASE_URL: str = f"sqlite:///{Path(__file__).resolve().parents[3] / 'data' / 'local.db'}"
     SESSION_SECRET: str = "local-dev-secret"
+    TRANSCRIPT_UPLOAD_DIR: str = str(
+        Path(__file__).resolve().parents[3] / "data" / "uploads" / "transcripts"
+    )
+    MAX_TRANSCRIPT_UPLOAD_BYTES: int = 10 * 1024 * 1024
+    ALLOWED_TRANSCRIPT_EXTENSIONS: list[str] = ["txt", "md", "vtt"]
 
     model_config = SettingsConfigDict(
         env_file=".env",

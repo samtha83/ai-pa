@@ -1,17 +1,25 @@
-# Current Feature
-
+# Current Feature: Notes Upload and Capture Flow
 
 ## Status
 
-Not Started
+Completed
 
 ## Goals
 
-<!-- Goals & requirements -->
+- Let a provider capture session notes as text or upload a transcript file for a provider-owned client.
+- Add authenticated, provider-scoped session-input API operations for text and transcript capture.
+- Show saved inputs and processing status with loading, empty, success, and failure states.
+- Validate transcript uploads on the backend and keep uploaded content local.
+- Cover text capture, accepted uploads, invalid inputs, upload failures, and cross-provider denial.
 
 ## Notes
 
-<!-- Any extra notes -->
+- Phase: Phase 3: Session Summary Workflow
+- Feature ID: phase3-feature2
+- Prerequisite: `phase3-feature1-session-input-model.md` is complete.
+- Technical solution: extend existing backend API/service/repository patterns and frontend client workflows.
+- Sensitive material: never log raw text or file contents; keep errors explicit but non-internal.
+- Out of scope: audio/video transcription, summary generation, external storage, and integrations.
 
 ## History
 
@@ -89,3 +97,8 @@ Not Started
   - Added the provider-scoped session input model, migration, and repository operations for raw text and transcript file references, including processing status and source metadata.
   - Enforced client/provider ownership with a composite database foreign key and enabled SQLite foreign-key enforcement on application connections.
   - Added persistence, validation, migration, isolation, and database-constraint regression tests; all 48 backend tests pass.
+- Completed: Notes Upload and Capture Flow
+  - Added authenticated provider-scoped text and local transcript upload/list endpoints with backend file type and size validation.
+  - Added transcript capture tabs and saved-input status states to the client detail workflow.
+  - Added API coverage for text, accepted transcript files, invalid input, provider isolation, and authentication.
+  - Verified all 53 backend tests pass and the frontend production build succeeds.

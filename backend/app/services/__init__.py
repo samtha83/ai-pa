@@ -9,13 +9,21 @@ from app.services.client import (
 	list_clients,
 	update_client,
 )
+from app.services.session_input import (
+	create_file_session_input,
+	create_text_session_input,
+	list_session_inputs,
+)
 
 __all__ = [
+	"create_file_session_input",
+	"create_text_session_input",
 	"create_client",
 	"get_client",
 	"get_provider_preferences",
 	"get_provider_profile",
 	"list_clients",
+	"list_session_inputs",
 	"update_client",
 	"update_provider_preferences",
 	"update_provider_profile",

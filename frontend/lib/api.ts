@@ -11,7 +11,7 @@ export async function apiRequest<T>(
   init: RequestInit = {},
 ): Promise<T> {
   const headers = new Headers(init.headers);
-  if (init.body && !headers.has("Content-Type")) {
+  if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
 
@@ -88,6 +88,53 @@ export type ClientWrite = {
   goals: string[];
   status: ClientStatus;
 };
+
+export type SessionInputType = "raw_text" | "file_reference";
+export type SessionInputStatus = "pending" | "processing" | "completed" | "failed";
+
+export type SessionInputRecord = {
+  id: string;
+  client_id: string;
+  input_type: SessionInputType;
+  processing_status: SessionInputStatus;
+  created_at: string;
+};
+
+export async function fetchSessionInputs(
+  clientId: string,
+): Promise<SessionInputRecord[]> {
+  return apiRequest<SessionInputRecord[]>(
+    `/api/v1/clients/${encodeURIComponent(clientId)}/session-inputs`,
+  );
+}
+
+export async function createTextSessionInput(
+  clientId: string,
+  rawText: string,
+): Promise<SessionInputRecord> {
+  return apiRequest<SessionInputRecord>(
+    `/api/v1/clients/${encodeURIComponent(clientId)}/session-inputs/text`,
+    {
+      method: "POST",
+      body: JSON.stringify({ raw_text: rawText }),
+    },
+  );
+}
+
+export async function createFileSessionInput(
+  clientId: string,
+  transcript: File,
+): Promise<SessionInputRecord> {
+  const form = new FormData();
+  form.set("transcript", transcript);
+  return apiRequest<SessionInputRecord>(
+    `/api/v1/clients/${encodeURIComponent(clientId)}/session-inputs/file`,
+    {
+      method: "POST",
+      body: form,
+    },
+  );
+}
 
 export async function fetchProviderProfile(): Promise<ProviderProfile> {
   return apiRequest<ProviderProfile>("/api/v1/providers/me");

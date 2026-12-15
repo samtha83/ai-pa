@@ -10,10 +10,14 @@ import {
 } from "@/components/client-form";
 import { WorkspaceShell } from "@/components/workspace-shell";
 import {
+  createFileSessionInput,
+  createTextSessionInput,
   fetchClient,
+  fetchSessionInputs,
   updateClient,
   type ClientRecord,
   type ClientWrite,
+  type SessionInputRecord,
 } from "@/lib/api";
 
 function toFormValues(client: ClientRecord): ClientFormValues {
@@ -36,6 +40,15 @@ export default function ClientDetailPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [sessionInputs, setSessionInputs] = useState<SessionInputRecord[]>([]);
+  const [isInputsLoading, setIsInputsLoading] = useState(true);
+  const [inputsError, setInputsError] = useState<string | null>(null);
+  const [captureError, setCaptureError] = useState<string | null>(null);
+  const [captureNotice, setCaptureNotice] = useState<string | null>(null);
+  const [captureMode, setCaptureMode] = useState<"text" | "file">("text");
+  const [rawText, setRawText] = useState("");
+  const [transcript, setTranscript] = useState<File | null>(null);
+  const [isCapturing, setIsCapturing] = useState(false);
 
   useEffect(() => {
     let isCurrent = true;
@@ -84,6 +97,60 @@ export default function ClientDetailPage() {
     }
   }
 
+  async function loadSessionInputs() {
+    setIsInputsLoading(true);
+    setInputsError(null);
+    try {
+      setSessionInputs(await fetchSessionInputs(id));
+    } catch (error) {
+      setInputsError(
+        error instanceof Error ? error.message : "Unable to load session inputs.",
+      );
+    } finally {
+      setIsInputsLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (client) {
+      void loadSessionInputs();
+    }
+  }, [client?.id]);
+
+  async function handleCapture() {
+    if (captureMode === "text" && !rawText.trim()) {
+      setCaptureError("Enter session notes before saving.");
+      return;
+    }
+    if (captureMode === "file" && !transcript) {
+      setCaptureError("Select a transcript file before saving.");
+      return;
+    }
+
+    setIsCapturing(true);
+    setCaptureError(null);
+    setCaptureNotice(null);
+    try {
+      const saved = captureMode === "text"
+        ? await createTextSessionInput(id, rawText)
+        : await createFileSessionInput(id, transcript as File);
+      setSessionInputs((current) => [saved, ...current]);
+      setCaptureNotice(
+        captureMode === "text"
+          ? "Session notes saved."
+          : "Transcript uploaded.",
+      );
+      setRawText("");
+      setTranscript(null);
+    } catch (error) {
+      setCaptureError(
+        error instanceof Error ? error.message : "Unable to save session input.",
+      );
+    } finally {
+      setIsCapturing(false);
+    }
+  }
+
   return (
     <WorkspaceShell
       title={client?.name ?? "Client details"}
@@ -104,44 +171,139 @@ export default function ClientDetailPage() {
           Unable to load client: {loadError}
         </p>
       ) : client ? (
-        <section className="max-w-2xl rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="mb-5 flex items-center justify-between gap-4">
-            <div>
-              <h2 className="text-lg font-semibold text-slate-900">
-                Client profile
-              </h2>
-              <p className="mt-1 text-sm text-slate-600">
-                Last updated {client.updated_at.slice(0, 10)}
-              </p>
+        <div className="grid gap-6 lg:grid-cols-[minmax(18rem,1fr)_minmax(18rem,1fr)]">
+          <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="mb-5 flex items-center justify-between gap-4">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900">
+                  Client profile
+                </h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  Last updated {client.updated_at.slice(0, 10)}
+                </p>
+              </div>
+              <span
+                className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${
+                  client.status === "active"
+                    ? "bg-emerald-100 text-emerald-800"
+                    : "bg-slate-100 text-slate-700"
+                }`}
+              >
+                {client.status}
+              </span>
             </div>
-            <span
-              className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${
-                client.status === "active"
-                  ? "bg-emerald-100 text-emerald-800"
-                  : "bg-slate-100 text-slate-700"
-              }`}
-            >
-              {client.status}
-            </span>
+            {saveError ? (
+              <p className="mb-4 text-sm text-red-700" role="alert">
+                Unable to save client: {saveError}
+              </p>
+            ) : null}
+            {notice ? (
+              <p className="mb-4 text-sm text-emerald-700" role="status">
+                {notice}
+              </p>
+            ) : null}
+            <ClientForm
+              initialValues={toFormValues(client)}
+              isSubmitting={isSaving}
+              key={`${client.id}-${client.updated_at}`}
+              onSubmit={handleUpdate}
+              submitLabel="Save client"
+            />
+          </section>
+
+          <div className="space-y-6">
+            <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+              <h2 className="text-lg font-semibold text-slate-900">Capture session input</h2>
+              <div className="mt-4 flex gap-2" role="tablist" aria-label="Session input type">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={captureMode === "text"}
+                  className={`rounded-md px-3 py-2 text-sm font-medium ${captureMode === "text" ? "bg-slate-900 text-white" : "border border-slate-300 text-slate-700"}`}
+                  onClick={() => { setCaptureMode("text"); setCaptureError(null); }}
+                >
+                  Text notes
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={captureMode === "file"}
+                  className={`rounded-md px-3 py-2 text-sm font-medium ${captureMode === "file" ? "bg-slate-900 text-white" : "border border-slate-300 text-slate-700"}`}
+                  onClick={() => { setCaptureMode("file"); setCaptureError(null); }}
+                >
+                  Transcript file
+                </button>
+              </div>
+
+              {captureMode === "text" ? (
+                <label className="mt-4 block text-sm font-medium text-slate-700">
+                  Session notes
+                  <textarea
+                    className="mt-2 min-h-36 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                    value={rawText}
+                    onChange={(event) => setRawText(event.target.value)}
+                    maxLength={100000}
+                    disabled={isCapturing}
+                  />
+                </label>
+              ) : (
+                <label className="mt-4 block text-sm font-medium text-slate-700">
+                  Transcript (.txt, .md, or .vtt; up to 10 MB)
+                  <input
+                    className="mt-2 block w-full text-sm"
+                    type="file"
+                    accept=".txt,.md,.vtt,text/plain,text/markdown,text/vtt"
+                    onChange={(event) => setTranscript(event.target.files?.[0] ?? null)}
+                    disabled={isCapturing}
+                  />
+                </label>
+              )}
+
+              {captureError ? <p className="mt-3 text-sm text-red-700" role="alert">{captureError}</p> : null}
+              {captureNotice ? <p className="mt-3 text-sm text-emerald-700" role="status">{captureNotice}</p> : null}
+              <button
+                type="button"
+                className="mt-4 rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
+                onClick={() => void handleCapture()}
+                disabled={isCapturing}
+              >
+                {isCapturing ? "Saving..." : "Save session input"}
+              </button>
+            </section>
+
+            <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+              <h2 className="text-lg font-semibold text-slate-900">Saved session inputs</h2>
+              {isInputsLoading ? (
+                <p className="mt-4 text-sm text-slate-600" role="status">Loading session inputs...</p>
+              ) : inputsError ? (
+                <div className="mt-4">
+                  <p className="text-sm text-red-700" role="alert">Unable to load session inputs: {inputsError}</p>
+                  <button type="button" className="mt-3 rounded-md border border-slate-300 px-3 py-2 text-sm" onClick={() => void loadSessionInputs()}>
+                    Try again
+                  </button>
+                </div>
+              ) : sessionInputs.length === 0 ? (
+                <p className="mt-4 text-sm text-slate-600">No session inputs saved yet.</p>
+              ) : (
+                <ul className="mt-4 divide-y divide-slate-200">
+                  {sessionInputs.map((input) => (
+                    <li className="py-3 first:pt-0" key={input.id}>
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-sm font-medium text-slate-900">
+                          {input.input_type === "raw_text" ? "Text notes" : "Transcript file"}
+                        </span>
+                        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold capitalize text-slate-700">
+                          {input.processing_status}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs text-slate-500">Saved {input.created_at.slice(0, 10)}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           </div>
-          {saveError ? (
-            <p className="mb-4 text-sm text-red-700" role="alert">
-              Unable to save client: {saveError}
-            </p>
-          ) : null}
-          {notice ? (
-            <p className="mb-4 text-sm text-emerald-700" role="status">
-              {notice}
-            </p>
-          ) : null}
-          <ClientForm
-            initialValues={toFormValues(client)}
-            isSubmitting={isSaving}
-            key={`${client.id}-${client.updated_at}`}
-            onSubmit={handleUpdate}
-            submitLabel="Save client"
-          />
-        </section>
+        </div>
       ) : null}
     </WorkspaceShell>
   );
