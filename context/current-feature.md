@@ -1,25 +1,16 @@
-# Current Feature: Notes Upload and Capture Flow
+# Current Feature
 
 ## Status
 
-Completed
+Not Started
 
 ## Goals
 
-- Let a provider capture session notes as text or upload a transcript file for a provider-owned client.
-- Add authenticated, provider-scoped session-input API operations for text and transcript capture.
-- Show saved inputs and processing status with loading, empty, success, and failure states.
-- Validate transcript uploads on the backend and keep uploaded content local.
-- Cover text capture, accepted uploads, invalid inputs, upload failures, and cross-provider denial.
+<!-- Goals & requirements -->
 
 ## Notes
 
-- Phase: Phase 3: Session Summary Workflow
-- Feature ID: phase3-feature2
-- Prerequisite: `phase3-feature1-session-input-model.md` is complete.
-- Technical solution: extend existing backend API/service/repository patterns and frontend client workflows.
-- Sensitive material: never log raw text or file contents; keep errors explicit but non-internal.
-- Out of scope: audio/video transcription, summary generation, external storage, and integrations.
+<!-- Any extra notes -->
 
 ## History
 
@@ -101,4 +92,4 @@ Completed
   - Added authenticated provider-scoped text and local transcript upload/list endpoints with backend file type and size validation.
   - Added transcript capture tabs and saved-input status states to the client detail workflow.
   - Added API coverage for text, accepted transcript files, invalid input, provider isolation, and authentication.
-  - Verified all 53 backend tests pass and the frontend production build succeeds.
+  - Verified all 55 backend tests pass and the frontend production build succeeds.
