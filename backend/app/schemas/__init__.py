@@ -5,6 +5,13 @@ from app.schemas.session_input import (
 	SessionInputRead,
 	SessionInputTextCreate,
 )
+from app.schemas.summary import (
+	SummaryDraftRead,
+	SummaryDraftSection,
+	SummaryDraftStatement,
+	SummaryDraftNote,
+	SummarySourceMarker,
+)
 
 __all__ = [
 	"ClientCreate",
@@ -16,4 +23,9 @@ __all__ = [
 	"ProviderProfileUpdate",
 	"SessionInputRead",
 	"SessionInputTextCreate",
+	"SummaryDraftNote",
+	"SummaryDraftRead",
+	"SummaryDraftSection",
+	"SummaryDraftStatement",
+	"SummarySourceMarker",
 ]

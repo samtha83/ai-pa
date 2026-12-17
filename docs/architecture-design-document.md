@@ -36,7 +36,7 @@ The architecture treats the assistant as a supervised operator. Reading may be a
 - AG-UI-compatible structured events streamed over HTTP/SSE.
 - FastAPI backend served by Uvicorn.
 - LangGraph workflows for chat routing, summarization, action plans, retrieval, and scheduling.
-- Azure OpenAI as the first LLM provider, behind a replaceable model adapter.
+- OpenAI API as the first LLM provider, behind a replaceable model adapter.
 - SQLite persistence and local file storage.
 - Mock calendar, messaging, CRM, spreadsheet, and research services exposed through MCP servers using streamable HTTP.
 - Audit events, approval checkpoints, retries, and LangSmith tracing.
@@ -112,7 +112,7 @@ LangGraph assistant workflows
    |-- route request -> gather context -> plan -> draft -> approval -> execute
    |-- checkpoints and retries
    |
-   |---- Azure OpenAI model adapter
+   |---- OpenAI model adapter
    |---- MCP clients over streamable HTTP
    |         |-- mock calendar
    |         |-- mock messaging
@@ -378,7 +378,7 @@ Application logs use structured fields:
 - tool name and outcome,
 - error category.
 
-The MVP health check verifies the FastAPI process and SQLite connectivity. MCP and Azure OpenAI connectivity are reported separately so a degraded integration is visible rather than mistaken for a database failure.
+The MVP health check verifies the FastAPI process and SQLite connectivity. MCP and OpenAI API connectivity are reported separately so a degraded integration is visible rather than mistaken for a database failure.
 
 ## 13. Failure Handling
 
@@ -402,11 +402,11 @@ Next.js dev server       localhost:3000
 FastAPI/Uvicorn          localhost:8000
 Mock MCP services        localhost:8100+ (one port per service or one gateway)
 SQLite + files           local application data directory
-Azure OpenAI             configured remote endpoint
+OpenAI API               configured remote model
 LangSmith                optional remote observability endpoint
 ```
 
-Use a checked-in environment example with placeholders for Azure OpenAI and LangSmith settings. The application must start with mock/local modes when those remote credentials are absent, so UI and deterministic workflow tests do not require a live model.
+Use a checked-in environment example with placeholders for OpenAI and LangSmith settings. The application must start with mock/local modes when those remote credentials are absent, so UI and deterministic workflow tests do not require a live model.
 
 ## 15. Testing Strategy
 
@@ -466,7 +466,7 @@ The frontend should depend on event contracts and resource schemas rather than L
 
 ### Decisions for the MVP
 
-- Azure OpenAI is the initial model provider; model access is wrapped behind a small adapter.
+- OpenAI API is the initial model provider; model access is wrapped behind a small adapter.
 - SQLite is the initial structured store; PostgreSQL is the intended later migration target.
 - SSE is the transport for AG-UI events.
 - LangGraph checkpoints are required before approval-bound writes.
@@ -480,7 +480,7 @@ The frontend should depend on event contracts and resource schemas rather than L
 - Which AG-UI package/version and event schema will be adopted?
 - Should the local demo use a single MCP gateway process or one process per mock service?
 - Which LangGraph checkpointer is compatible with the chosen SQLite migration setup?
-- Which Azure OpenAI deployment and structured-output model should be used?
+- Which OpenAI model should be used for structured output?
 - How much content may be retained in LangSmith traces during local testing?
 
 ## 18. Build-Plan Implications
