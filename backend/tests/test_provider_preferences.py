@@ -80,6 +80,17 @@ def test_preferences_api_creates_defaults_and_persists_provider_update(
     assert read_response.json()["session_duration"] == 45
     assert read_response.json()["summary_template"] == "concise"
 
+    soap_payload = {
+        **payload,
+        "summary_template": "soap",
+    }
+    soap_response = client.put(
+        "/api/v1/providers/me/preferences",
+        json=soap_payload,
+    )
+    assert soap_response.status_code == 200
+    assert soap_response.json()["summary_template"] == "soap"
+
 def test_preferences_api_rejects_invalid_schedule_and_values(
     preferences_client: TestClient,
 ):

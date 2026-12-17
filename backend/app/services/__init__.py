@@ -14,6 +14,7 @@ from app.services.session_input import (
 	create_text_session_input,
 	list_session_inputs,
 )
+from app.services.summary_generation import generate_summary_draft
 
 __all__ = [
 	"create_file_session_input",
@@ -24,6 +25,7 @@ __all__ = [
 	"get_provider_profile",
 	"list_clients",
 	"list_session_inputs",
+	"generate_summary_draft",
 	"update_client",
 	"update_provider_preferences",
 	"update_provider_profile",

@@ -100,6 +100,86 @@ export type SessionInputRecord = {
   created_at: string;
 };
 
+export type SummaryTemplate =
+  | "standard"
+  | "concise"
+  | "detailed"
+  | "soap"
+  | "dap"
+  | "coaching_recap";
+
+export type Weekday =
+  | "monday"
+  | "tuesday"
+  | "wednesday"
+  | "thursday"
+  | "friday"
+  | "saturday"
+  | "sunday";
+
+export type ProviderPreferences = {
+  provider_id: string;
+  working_hours: Partial<Record<Weekday, { start: string; end: string }>>;
+  session_duration: number;
+  buffer_time: number;
+  blackout_dates: string[];
+  max_sessions_per_day: number;
+  summary_template: SummaryTemplate;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ProviderPreferencesUpdate = Pick<
+  ProviderPreferences,
+  | "working_hours"
+  | "session_duration"
+  | "buffer_time"
+  | "blackout_dates"
+  | "max_sessions_per_day"
+  | "summary_template"
+>;
+
+export type SummarySource = {
+  session_input_id: string;
+  line_number: number;
+  excerpt: string;
+};
+
+export type SummaryDraftStatement = {
+  text: string;
+  classification: "source_supported" | "inference";
+  sources: SummarySource[];
+};
+
+export type SummaryDraftNote = {
+  text: string;
+  sources: SummarySource[];
+};
+
+export type SummaryDraft = {
+  session_input_id: string;
+  template: SummaryTemplate;
+  sections: {
+    title: string;
+    statements: SummaryDraftStatement[];
+  }[];
+  uncertainties: SummaryDraftNote[];
+  missing_information: SummaryDraftNote[];
+};
+
+export async function fetchProviderPreferences(): Promise<ProviderPreferences> {
+  return apiRequest<ProviderPreferences>("/api/v1/providers/me/preferences");
+}
+
+export async function updateProviderPreferences(
+  preferences: ProviderPreferencesUpdate,
+): Promise<ProviderPreferences> {
+  return apiRequest<ProviderPreferences>("/api/v1/providers/me/preferences", {
+    method: "PUT",
+    body: JSON.stringify(preferences),
+  });
+}
+
 export async function fetchSessionInputs(
   clientId: string,
 ): Promise<SessionInputRecord[]> {
@@ -133,6 +213,15 @@ export async function createFileSessionInput(
       method: "POST",
       body: form,
     },
+  );
+}
+
+export async function createSummaryDraft(
+  sessionInputId: string,
+): Promise<SummaryDraft> {
+  return apiRequest<SummaryDraft>(
+    `/api/v1/session-inputs/${encodeURIComponent(sessionInputId)}/summary-draft`,
+    { method: "POST" },
   );
 }
 

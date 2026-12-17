@@ -13,7 +13,14 @@ Weekday = Literal[
     "saturday",
     "sunday",
 ]
-SummaryTemplate = Literal["standard", "concise", "detailed"]
+SummaryTemplate = Literal[
+    "standard",
+    "concise",
+    "detailed",
+    "soap",
+    "dap",
+    "coaching_recap",
+]
 
 
 class WorkingHoursWindow(BaseModel):
