@@ -1,6 +1,7 @@
+from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.schemas.preferences import SummaryTemplate
 
@@ -55,9 +56,24 @@ class SummarySourceMarker(BaseModel):
 class SummaryDraftStatement(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    text: str
+    text: str = Field(min_length=1, max_length=2_000)
     classification: SummaryStatementClassification
-    sources: list[SummarySourceMarker] = Field(min_length=1)
+    sources: list[SummarySourceMarker]
+
+    @field_validator("text")
+    @classmethod
+    def require_nonblank_text(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Summary statement text must not be blank.")
+        return value
+
+    @model_validator(mode="after")
+    def require_sources_for_source_supported(self) -> "SummaryDraftStatement":
+        if self.classification == "source_supported" and not self.sources:
+            raise ValueError(
+                "Source-supported statements must include at least one source."
+            )
+        return self
 
 
 class SummaryDraftSection(BaseModel):
@@ -70,8 +86,15 @@ class SummaryDraftSection(BaseModel):
 class SummaryDraftNote(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    text: str
+    text: str = Field(min_length=1, max_length=1_000)
     sources: list[SummarySourceMarker]
+
+    @field_validator("text")
+    @classmethod
+    def require_nonblank_text(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Summary note text must not be blank.")
+        return value
 
 
 class SummaryDraftRead(BaseModel):
@@ -82,6 +105,60 @@ class SummaryDraftRead(BaseModel):
     sections: list[SummaryDraftSection]
     uncertainties: list[SummaryDraftNote]
     missing_information: list[SummaryDraftNote]
+
+    @model_validator(mode="after")
+    def require_summary_statements(self) -> "SummaryDraftRead":
+        if not any(section.statements for section in self.sections):
+            raise ValueError("A summary draft must contain at least one statement.")
+        return self
+
+
+SummaryReviewStatus = Literal["draft", "rejected", "approved"]
+
+
+class SummaryReviewCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    content: SummaryDraftRead
+
+
+class SummaryReviewUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_version: int = Field(ge=1)
+    content: SummaryDraftRead
+
+
+class SummaryVersionExpectation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_version: int = Field(ge=1)
+
+
+class SummaryVersionRead(BaseModel):
+    model_config = ConfigDict(extra="forbid", from_attributes=True)
+
+    id: str
+    version_number: int
+    content: SummaryDraftRead
+    created_by: str
+    created_at: datetime
+
+
+class SummaryReviewRead(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    client_id: str
+    session_input_id: str
+    status: SummaryReviewStatus
+    current_version: int
+    content: SummaryDraftRead
+    approved_version: SummaryVersionRead | None
+    approved_at: datetime | None
+    approved_by: str | None
+    created_at: datetime
+    updated_at: datetime
 
 
 SUMMARY_TEMPLATE_SECTIONS: dict[SummaryTemplate, list[str]] = {

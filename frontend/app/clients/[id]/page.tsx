@@ -10,15 +10,22 @@ import {
 } from "@/components/client-form";
 import { WorkspaceShell } from "@/components/workspace-shell";
 import {
+  approveSummaryDraft,
   createFileSessionInput,
   createSummaryDraft,
   createTextSessionInput,
   fetchClient,
+  fetchClientSummaries,
   fetchSessionInputs,
+  regenerateSummaryDraft,
+  rejectSummaryDraft,
+  saveSummaryDraft,
   updateClient,
+  updateSummaryDraft,
   type ClientRecord,
   type ClientWrite,
   type SummaryDraft,
+  type SummaryReview,
   type SummaryTemplate,
   type SessionInputRecord,
 } from "@/lib/api";
@@ -64,6 +71,13 @@ export default function ClientDetailPage() {
   const [generatingInputId, setGeneratingInputId] = useState<string | null>(null);
   const [summaryDraft, setSummaryDraft] = useState<SummaryDraft | null>(null);
   const [summaryError, setSummaryError] = useState<string | null>(null);
+  const [summaries, setSummaries] = useState<SummaryReview[]>([]);
+  const [isSummariesLoading, setIsSummariesLoading] = useState(true);
+  const [summariesError, setSummariesError] = useState<string | null>(null);
+  const [activeReview, setActiveReview] = useState<SummaryReview | null>(null);
+  const [isReviewActionRunning, setIsReviewActionRunning] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [reviewNotice, setReviewNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let isCurrent = true;
@@ -129,8 +143,23 @@ export default function ClientDetailPage() {
   useEffect(() => {
     if (client) {
       void loadSessionInputs();
+      void loadClientSummaries();
     }
   }, [client?.id]);
+
+  async function loadClientSummaries() {
+    setIsSummariesLoading(true);
+    setSummariesError(null);
+    try {
+      setSummaries(await fetchClientSummaries(id));
+    } catch (error) {
+      setSummariesError(
+        error instanceof Error ? error.message : "Unable to load saved summaries.",
+      );
+    } finally {
+      setIsSummariesLoading(false);
+    }
+  }
 
   async function handleCapture() {
     if (captureMode === "text" && !rawText.trim()) {
@@ -167,8 +196,17 @@ export default function ClientDetailPage() {
   }
 
   async function handleGenerateSummary(sessionInputId: string) {
+    if (
+      hasUnsavedChanges &&
+      !window.confirm("Discard your unsaved summary edits and generate a new draft?")
+    ) {
+      return;
+    }
     setGeneratingInputId(sessionInputId);
     setSummaryError(null);
+    setReviewError(null);
+    setReviewNotice(null);
+    setActiveReview(null);
     setSummaryDraft(null);
     try {
       setSummaryDraft(await createSummaryDraft(sessionInputId));
@@ -180,6 +218,180 @@ export default function ClientDetailPage() {
       setGeneratingInputId(null);
     }
   }
+
+  function applyReviewResult(review: SummaryReview, notice: string) {
+    setActiveReview(review);
+    setSummaryDraft(review.content);
+    setSummaries((current) => [
+      review,
+      ...current.filter((item) => item.id !== review.id),
+    ]);
+    setReviewNotice(notice);
+    setReviewError(null);
+  }
+
+  async function handleSaveSummaryDraft() {
+    if (!summaryDraft || activeReview?.status === "approved") {
+      return;
+    }
+    setIsReviewActionRunning(true);
+    setReviewError(null);
+    setReviewNotice(null);
+    try {
+      const saved = activeReview
+        ? await updateSummaryDraft(
+            activeReview.id,
+            activeReview.current_version,
+            summaryDraft,
+          )
+        : await saveSummaryDraft(summaryDraft.session_input_id, summaryDraft);
+      applyReviewResult(saved, `Draft saved as version ${saved.current_version}.`);
+    } catch (error) {
+      setReviewError(
+        error instanceof Error ? error.message : "Unable to save the summary draft.",
+      );
+    } finally {
+      setIsReviewActionRunning(false);
+    }
+  }
+
+  async function handleRegenerateSummary() {
+    if (!activeReview || activeReview.status === "approved" || hasUnsavedChanges) {
+      return;
+    }
+    setIsReviewActionRunning(true);
+    setReviewError(null);
+    setReviewNotice(null);
+    try {
+      const regenerated = await regenerateSummaryDraft(
+        activeReview.id,
+        activeReview.current_version,
+      );
+      applyReviewResult(
+        regenerated,
+        `A new draft version (${regenerated.current_version}) was generated.`,
+      );
+    } catch (error) {
+      setReviewError(
+        error instanceof Error ? error.message : "Unable to regenerate the summary.",
+      );
+    } finally {
+      setIsReviewActionRunning(false);
+    }
+  }
+
+  async function handleRejectSummary() {
+    if (
+      !activeReview ||
+      activeReview.status !== "draft" ||
+      hasUnsavedChanges ||
+      !window.confirm("Reject this saved summary draft?")
+    ) {
+      return;
+    }
+    setIsReviewActionRunning(true);
+    setReviewError(null);
+    setReviewNotice(null);
+    try {
+      const rejected = await rejectSummaryDraft(
+        activeReview.id,
+        activeReview.current_version,
+      );
+      applyReviewResult(rejected, "Summary draft rejected.");
+    } catch (error) {
+      setReviewError(
+        error instanceof Error ? error.message : "Unable to reject the summary.",
+      );
+    } finally {
+      setIsReviewActionRunning(false);
+    }
+  }
+
+  async function handleApproveSummary() {
+    if (
+      !activeReview ||
+      activeReview.status !== "draft" ||
+      hasUnsavedChanges ||
+      !window.confirm(
+        "Approve this saved summary version? Approved summaries cannot be edited.",
+      )
+    ) {
+      return;
+    }
+    setIsReviewActionRunning(true);
+    setReviewError(null);
+    setReviewNotice(null);
+    try {
+      const approved = await approveSummaryDraft(
+        activeReview.id,
+        activeReview.current_version,
+      );
+      applyReviewResult(approved, "Summary approved and approval recorded.");
+    } catch (error) {
+      setReviewError(
+        error instanceof Error ? error.message : "Unable to approve the summary.",
+      );
+    } finally {
+      setIsReviewActionRunning(false);
+    }
+  }
+
+  function updateStatementText(
+    sectionIndex: number,
+    statementIndex: number,
+    text: string,
+  ) {
+    setSummaryDraft((current) =>
+      current
+        ? {
+            ...current,
+            sections: current.sections.map((section, currentSectionIndex) =>
+              currentSectionIndex === sectionIndex
+                ? {
+                    ...section,
+                    statements: section.statements.map(
+                      (statement, currentStatementIndex) =>
+                        currentStatementIndex === statementIndex
+                          ? {
+                              ...statement,
+                              text,
+                              classification: "inference",
+                              sources: [],
+                            }
+                          : statement,
+                    ),
+                  }
+                : section,
+            ),
+          }
+        : current,
+    );
+  }
+
+  function updateNoteText(
+    list: "uncertainties" | "missing_information",
+    noteIndex: number,
+    text: string,
+  ) {
+    setSummaryDraft((current) =>
+      current
+        ? {
+            ...current,
+            [list]: current[list].map((note, index) =>
+              index === noteIndex ? { ...note, text } : note,
+            ),
+          }
+        : current,
+    );
+  }
+
+  const hasUnsavedChanges =
+    summaryDraft !== null &&
+    (activeReview === null ||
+      JSON.stringify(summaryDraft) !== JSON.stringify(activeReview.content));
+  const isReviewLocked =
+    isReviewActionRunning ||
+    (activeReview !== null && activeReview.status !== "draft");
 
   return (
     <WorkspaceShell
@@ -360,6 +572,74 @@ export default function ClientDetailPage() {
                   Unable to generate summary: {summaryError}
                 </p>
               ) : null}
+              <section className="mt-6 border-t border-slate-200 pt-5">
+                <h3 className="text-base font-semibold text-slate-900">
+                  Saved summaries
+                </h3>
+                {isSummariesLoading ? (
+                  <p className="mt-2 text-sm text-slate-600" role="status">
+                    Loading saved summaries...
+                  </p>
+                ) : summariesError ? (
+                  <div className="mt-2">
+                    <p className="text-sm text-red-700" role="alert">
+                      Unable to load saved summaries: {summariesError}
+                    </p>
+                    <button
+                      type="button"
+                      className="mt-2 rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+                      onClick={() => void loadClientSummaries()}
+                    >
+                      Try again
+                    </button>
+                  </div>
+                ) : summaries.length === 0 ? (
+                  <p className="mt-2 text-sm text-slate-600">
+                    No summaries have been saved for this client.
+                  </p>
+                ) : (
+                  <ul className="mt-2 divide-y divide-slate-200">
+                    {summaries.map((summary) => (
+                      <li
+                        className="flex items-center justify-between gap-3 py-3"
+                        key={summary.id}
+                      >
+                        <div>
+                          <p className="text-sm font-medium text-slate-800">
+                            {SUMMARY_TEMPLATE_LABELS[summary.content.template]} ·{" "}
+                            {summary.status}
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            Version {summary.current_version} · Updated{" "}
+                            {summary.updated_at.slice(0, 10)}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          className="shrink-0 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700"
+                          onClick={() => {
+                            if (
+                              hasUnsavedChanges &&
+                              !window.confirm(
+                                "Discard your unsaved summary edits and open this saved summary?",
+                              )
+                            ) {
+                              return;
+                            }
+                            setActiveReview(summary);
+                            setSummaryDraft(summary.content);
+                            setReviewError(null);
+                            setReviewNotice(null);
+                            setSummaryError(null);
+                          }}
+                        >
+                          Review
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
               {summaryDraft ? (
                 <article
                   aria-labelledby="generated-summary-title"
@@ -369,13 +649,38 @@ export default function ClientDetailPage() {
                     className="text-base font-semibold text-slate-900"
                     id="generated-summary-title"
                   >
-                    Generated draft · {SUMMARY_TEMPLATE_LABELS[summaryDraft.template]}
+                    {activeReview
+                      ? `Summary review · ${SUMMARY_TEMPLATE_LABELS[summaryDraft.template]}`
+                      : `Generated draft · ${SUMMARY_TEMPLATE_LABELS[summaryDraft.template]}`}
                   </h3>
                   <p className="mt-1 text-xs text-slate-600">
-                    Draft for provider review; not saved or approved.
+                    Status: {activeReview?.status ?? "unsaved draft"}
+                    {activeReview ? ` · Version ${activeReview.current_version}` : ""}
+                    {activeReview?.approved_at
+                      ? ` · Approved ${activeReview.approved_at.slice(0, 10)} by ${activeReview.approved_by}`
+                      : ""}
                   </p>
+                  <p className="mt-2 text-sm text-slate-600">
+                    Editing a statement marks it as an inference and removes its
+                    original citations. Verify edited statements before approval.
+                  </p>
+                  {hasUnsavedChanges && activeReview ? (
+                    <p className="mt-2 text-sm text-amber-800" role="status">
+                      Unsaved edits. Save them before taking another review action.
+                    </p>
+                  ) : null}
+                  {reviewError ? (
+                    <p className="mt-2 text-sm text-red-700" role="alert">
+                      {reviewError}
+                    </p>
+                  ) : null}
+                  {reviewNotice ? (
+                    <p className="mt-2 text-sm text-emerald-700" role="status">
+                      {reviewNotice}
+                    </p>
+                  ) : null}
                   <div className="mt-4 space-y-4">
-                    {summaryDraft.sections.map((section) => (
+                    {summaryDraft.sections.map((section, sectionIndex) => (
                       <section key={section.title}>
                         <h4 className="font-semibold text-slate-800">
                           {section.title}
@@ -387,7 +692,19 @@ export default function ClientDetailPage() {
                                 className="text-sm text-slate-700"
                                 key={`${section.title}-${index}`}
                               >
-                                <span>{statement.text}</span>
+                                <textarea
+                                  aria-label={`Edit ${section.title} statement ${index + 1}`}
+                                  className="min-h-16 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm disabled:bg-slate-100"
+                                  disabled={isReviewLocked}
+                                  value={statement.text}
+                                  onChange={(event) =>
+                                    updateStatementText(
+                                      sectionIndex,
+                                      index,
+                                      event.target.value,
+                                    )
+                                  }
+                                />
                                 <span className="ml-2 inline-block rounded bg-white px-2 py-0.5 text-xs text-slate-600">
                                   {statement.classification === "source_supported"
                                     ? "Source-supported"
@@ -420,7 +737,19 @@ export default function ClientDetailPage() {
                         <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-slate-700">
                           {summaryDraft.uncertainties.map((note, index) => (
                             <li key={`uncertainty-${index}`}>
-                              {note.text}
+                              <textarea
+                                aria-label={`Edit uncertainty ${index + 1}`}
+                                className="min-h-16 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm disabled:bg-slate-100"
+                                disabled={isReviewLocked}
+                                value={note.text}
+                                onChange={(event) =>
+                                  updateNoteText(
+                                    "uncertainties",
+                                    index,
+                                    event.target.value,
+                                  )
+                                }
+                              />
                               {note.sources.map((source) => (
                                 <span
                                   className="block text-xs text-slate-500"
@@ -446,7 +775,19 @@ export default function ClientDetailPage() {
                         <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-slate-700">
                           {summaryDraft.missing_information.map((note, index) => (
                             <li key={`missing-${index}`}>
-                              {note.text}
+                              <textarea
+                                aria-label={`Edit missing information ${index + 1}`}
+                                className="min-h-16 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm disabled:bg-slate-100"
+                                disabled={isReviewLocked}
+                                value={note.text}
+                                onChange={(event) =>
+                                  updateNoteText(
+                                    "missing_information",
+                                    index,
+                                    event.target.value,
+                                  )
+                                }
+                              />
                               {note.sources.map((source) => (
                                 <span
                                   className="block text-xs text-slate-500"
@@ -464,6 +805,65 @@ export default function ClientDetailPage() {
                         </p>
                       )}
                     </section>
+                  </div>
+                  <div className="mt-5 flex flex-wrap gap-2 border-t border-blue-200 pt-4">
+                    <button
+                      type="button"
+                      className="rounded-md bg-blue-700 px-3 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
+                      disabled={
+                        isReviewActionRunning ||
+                        (activeReview !== null &&
+                          activeReview.status !== "draft") ||
+                        !hasUnsavedChanges
+                      }
+                      onClick={() => void handleSaveSummaryDraft()}
+                    >
+                      {isReviewActionRunning
+                        ? "Saving..."
+                        : activeReview
+                          ? "Save edits"
+                          : "Save draft"}
+                    </button>
+                    {activeReview ? (
+                      <>
+                        <button
+                          type="button"
+                          className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 disabled:cursor-not-allowed disabled:opacity-60"
+                          disabled={
+                            isReviewActionRunning ||
+                            activeReview.status === "approved" ||
+                            hasUnsavedChanges
+                          }
+                          onClick={() => void handleRegenerateSummary()}
+                        >
+                          Regenerate
+                        </button>
+                        <button
+                          type="button"
+                          className="rounded-md border border-red-300 px-3 py-2 text-sm font-medium text-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+                          disabled={
+                            isReviewActionRunning ||
+                            activeReview.status !== "draft" ||
+                            hasUnsavedChanges
+                          }
+                          onClick={() => void handleRejectSummary()}
+                        >
+                          Reject
+                        </button>
+                        <button
+                          type="button"
+                          className="rounded-md bg-emerald-700 px-3 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
+                          disabled={
+                            isReviewActionRunning ||
+                            activeReview.status !== "draft" ||
+                            hasUnsavedChanges
+                          }
+                          onClick={() => void handleApproveSummary()}
+                        >
+                          Approve version
+                        </button>
+                      </>
+                    ) : null}
                   </div>
                 </article>
               ) : null}

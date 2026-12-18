@@ -9,6 +9,7 @@ from sqlalchemy import (
     JSON,
     String,
     Text,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -31,6 +32,12 @@ class SessionInput(Base):
             "(input_type = 'raw_text' AND raw_text IS NOT NULL AND file_reference IS NULL) "
             "OR (input_type = 'file_reference' AND raw_text IS NULL AND file_reference IS NOT NULL)",
             name="ck_session_inputs_source_matches_type",
+        ),
+        UniqueConstraint(
+            "id",
+            "provider_id",
+            "client_id",
+            name="uq_session_inputs_id_provider_client",
         ),
         ForeignKeyConstraint(
             ["client_id", "provider_id"],

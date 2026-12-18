@@ -11,6 +11,9 @@ from app.models import (  # noqa: F401
     Provider,
     ProviderPreferences,
     SessionInput,
+    Summary,
+    SummaryApprovalEvent,
+    SummaryVersion,
 )
 
 

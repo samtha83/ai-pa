@@ -11,6 +11,11 @@ from app.schemas.summary import (
 	SummaryDraftStatement,
 	SummaryDraftNote,
 	SummarySourceMarker,
+	SummaryReviewCreate,
+	SummaryReviewRead,
+	SummaryReviewUpdate,
+	SummaryVersionRead,
+	SummaryVersionExpectation,
 )
 
 __all__ = [
@@ -28,4 +33,9 @@ __all__ = [
 	"SummaryDraftSection",
 	"SummaryDraftStatement",
 	"SummarySourceMarker",
+	"SummaryReviewCreate",
+	"SummaryReviewRead",
+	"SummaryReviewUpdate",
+	"SummaryVersionRead",
+	"SummaryVersionExpectation",
 ]

@@ -167,6 +167,30 @@ export type SummaryDraft = {
   missing_information: SummaryDraftNote[];
 };
 
+export type SummaryReviewStatus = "draft" | "rejected" | "approved";
+
+export type SummaryVersion = {
+  id: string;
+  version_number: number;
+  content: SummaryDraft;
+  created_by: string;
+  created_at: string;
+};
+
+export type SummaryReview = {
+  id: string;
+  client_id: string;
+  session_input_id: string;
+  status: SummaryReviewStatus;
+  current_version: number;
+  content: SummaryDraft;
+  approved_version: SummaryVersion | null;
+  approved_at: string | null;
+  approved_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
 export async function fetchProviderPreferences(): Promise<ProviderPreferences> {
   return apiRequest<ProviderPreferences>("/api/v1/providers/me/preferences");
 }
@@ -222,6 +246,80 @@ export async function createSummaryDraft(
   return apiRequest<SummaryDraft>(
     `/api/v1/session-inputs/${encodeURIComponent(sessionInputId)}/summary-draft`,
     { method: "POST" },
+  );
+}
+
+export async function fetchClientSummaries(
+  clientId: string,
+): Promise<SummaryReview[]> {
+  return apiRequest<SummaryReview[]>(
+    `/api/v1/clients/${encodeURIComponent(clientId)}/summaries`,
+  );
+}
+
+export async function saveSummaryDraft(
+  sessionInputId: string,
+  content: SummaryDraft,
+): Promise<SummaryReview> {
+  return apiRequest<SummaryReview>(
+    `/api/v1/session-inputs/${encodeURIComponent(sessionInputId)}/summaries`,
+    {
+      method: "POST",
+      body: JSON.stringify({ content }),
+    },
+  );
+}
+
+export async function updateSummaryDraft(
+  summaryId: string,
+  expectedVersion: number,
+  content: SummaryDraft,
+): Promise<SummaryReview> {
+  return apiRequest<SummaryReview>(
+    `/api/v1/summaries/${encodeURIComponent(summaryId)}`,
+    {
+      method: "PUT",
+      body: JSON.stringify({ expected_version: expectedVersion, content }),
+    },
+  );
+}
+
+export async function regenerateSummaryDraft(
+  summaryId: string,
+  expectedVersion: number,
+): Promise<SummaryReview> {
+  return apiRequest<SummaryReview>(
+    `/api/v1/summaries/${encodeURIComponent(summaryId)}/regenerate`,
+    {
+      method: "POST",
+      body: JSON.stringify({ expected_version: expectedVersion }),
+    },
+  );
+}
+
+export async function rejectSummaryDraft(
+  summaryId: string,
+  expectedVersion: number,
+): Promise<SummaryReview> {
+  return apiRequest<SummaryReview>(
+    `/api/v1/summaries/${encodeURIComponent(summaryId)}/reject`,
+    {
+      method: "POST",
+      body: JSON.stringify({ expected_version: expectedVersion }),
+    },
+  );
+}
+
+export async function approveSummaryDraft(
+  summaryId: string,
+  expectedVersion: number,
+): Promise<SummaryReview> {
+  return apiRequest<SummaryReview>(
+    `/api/v1/summaries/${encodeURIComponent(summaryId)}/approve`,
+    {
+      method: "POST",
+      body: JSON.stringify({ expected_version: expectedVersion }),
+    },
   );
 }
 

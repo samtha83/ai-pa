@@ -1,16 +1,21 @@
-# Current Feature
+# Current Feature: Summary Review and Approval Workflow
 
 ## Status
 
-Not Started
+Completed
 
 ## Goals
 
-<!-- Goals & requirements -->
+- Give providers a review workflow to inspect, edit, regenerate, save, reject, or explicitly approve a generated session-summary draft.
+- Persist draft and approved versions with provider/client/source ownership and validate state changes on the server.
+- Record a provider-attributed audit event for successful approval.
 
 ## Notes
 
-<!-- Any extra notes -->
+- Feature spec: `context/features/phase3-feature4-summary-review-approval.md`.
+- The prior summary-generation feature is merged into `main`.
+- Summary persistence (phase3-feature5) is a prerequisite; implement the minimal persistence contract needed here in coordination with that feature, preserving its planned provider scope, source linkage, and version history.
+- Preserve unrelated existing worktree changes; do not stage or revert them.
 
 ## History
 
@@ -98,3 +103,9 @@ Not Started
   - Changed persisted transcript references to provider/client-scoped storage keys that resolve under the configured upload directory.
   - Added `python-multipart` to the regenerated uv lockfile and added storage, persistence-failure, and ingestion-limit tests.
   - Verified the lockfile, frontend build, 23 focused session-input tests, and all 61 backend tests.
+- Completed: Summary Review and Approval Workflow
+  - Added provider-scoped persisted summaries, immutable versions, legal draft/rejected/approved transitions, and approval audit records linked to the exact approved version.
+  - Added authenticated API operations for saving, editing, regenerating, rejecting, approving, listing, and retrieving summary versions; source citations are revalidated against the saved input.
+  - Added client-detail review controls for editing, saving, regenerating, rejecting, and explicitly approving summaries, with persisted summaries available after refresh.
+  - Hardened review validation against blank/oversized content and empty drafts; regeneration now checks status/version before calling the model, and edited statements lose stale citations and are marked as inferences.
+  - Verified the migration, all 86 backend tests, the focused review tests (8 passed), the frontend production build, and changed-file diagnostics.
