@@ -1,21 +1,16 @@
-# Current Feature: Summary Review and Approval Workflow
+# Current Feature
 
 ## Status
 
-Completed
+Not Started
 
 ## Goals
 
-- Give providers a review workflow to inspect, edit, regenerate, save, reject, or explicitly approve a generated session-summary draft.
-- Persist draft and approved versions with provider/client/source ownership and validate state changes on the server.
-- Record a provider-attributed audit event for successful approval.
+<!-- Goals & requirements -->
 
 ## Notes
 
-- Feature spec: `context/features/phase3-feature4-summary-review-approval.md`.
-- The prior summary-generation feature is merged into `main`.
-- Summary persistence (phase3-feature5) is a prerequisite; implement the minimal persistence contract needed here in coordination with that feature, preserving its planned provider scope, source linkage, and version history.
-- Preserve unrelated existing worktree changes; do not stage or revert them.
+<!-- Any extra notes -->
 
 ## History
 
