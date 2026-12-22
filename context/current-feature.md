@@ -2,18 +2,15 @@
 
 ## Status
 
-Ready to Complete
+Not Started
 
 ## Goals
 
-- Start `phase3-feature5-summary-persistence.md` on a dedicated feature branch.
-- Treat the feature as persisted summary durability and traceability; existing summary review implementation will be reviewed for overlap before additional changes.
+<!-- Goals & requirements -->
 
 ## Notes
 
-- Started from `context/features/phase3-feature5-summary-persistence.md` on branch `feature/summary-persistence`.
-- Existing provider-scoped summary persistence, version, and approval records provided most of this feature; completed the direct approved-version repository operation and cross-provider coverage.
-- Local Alembic migration applied to `0006_summary_review_approval`; focused tests pass 8/8 and full backend suite passes 86/86.
+<!-- Any extra notes -->
 
 ## History
 
@@ -107,3 +104,7 @@ Ready to Complete
   - Added client-detail review controls for editing, saving, regenerating, rejecting, and explicitly approving summaries, with persisted summaries available after refresh.
   - Hardened review validation against blank/oversized content and empty drafts; regeneration now checks status/version before calling the model, and edited statements lose stale citations and are marked as inferences.
   - Verified the migration, all 86 backend tests, the focused review tests (8 passed), the frontend production build, and changed-file diagnostics.
+- Completed: Summary Persistence Layer
+  - Added provider-scoped approved-summary version retrieval to the summary repository and routed summary review reads through it.
+  - Added direct cross-provider denial coverage for approved-version lookup; retained immutable version and approval audit behavior.
+  - Verified migration upgrade/downgrade/upgrade round trip, 9 focused summary/migration tests, and all 86 backend tests.
