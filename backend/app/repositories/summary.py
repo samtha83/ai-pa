@@ -139,6 +139,16 @@ class SummaryRepository:
             )
         )
 
+    def get_approved_version(
+        self, provider_id: str, summary_id: str
+    ) -> SummaryVersion | None:
+        approval_event = self.get_approval(provider_id, summary_id)
+        if approval_event is None:
+            return None
+        return self.get_version_by_id(
+            provider_id, summary_id, approval_event.version_id
+        )
+
     def append_version(
         self,
         provider_id: str,

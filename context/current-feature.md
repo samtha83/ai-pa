@@ -2,15 +2,18 @@
 
 ## Status
 
-Not Started
+Ready to Complete
 
 ## Goals
 
-<!-- Goals & requirements -->
+- Start `phase3-feature5-summary-persistence.md` on a dedicated feature branch.
+- Treat the feature as persisted summary durability and traceability; existing summary review implementation will be reviewed for overlap before additional changes.
 
 ## Notes
 
-<!-- Any extra notes -->
+- Started from `context/features/phase3-feature5-summary-persistence.md` on branch `feature/summary-persistence`.
+- Existing provider-scoped summary persistence, version, and approval records provided most of this feature; completed the direct approved-version repository operation and cross-provider coverage.
+- Local Alembic migration applied to `0006_summary_review_approval`; focused tests pass 8/8 and full backend suite passes 86/86.
 
 ## History
 

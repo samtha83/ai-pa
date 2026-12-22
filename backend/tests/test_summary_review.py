@@ -19,7 +19,7 @@ from app.models import (
     Summary,
     SummaryVersion,
 )
-from app.repositories import SessionInputRepository
+from app.repositories import SessionInputRepository, SummaryRepository
 from app.schemas.summary import (
     GeneratedSummaryDraft,
     GeneratedSummarySection,
@@ -200,6 +200,14 @@ def test_summary_review_edits_approve_and_retain_version_audit(
     assert approved.approved_by == provider_id
     assert approved.approved_version is not None
     assert approved.approved_version.version_number == 2
+    approved_version = SummaryRepository(session).get_approved_version(
+        provider_id, created.id
+    )
+    assert approved_version is not None
+    assert approved_version.version_number == 2
+    assert SummaryRepository(session).get_approved_version(
+        "review-provider-b", created.id
+    ) is None
     assert (
         approved.approved_version.content.sections[0].statements[0].text
         == "Provider-edited summary."

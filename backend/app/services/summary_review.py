@@ -88,13 +88,7 @@ def _review_read(
         raise SummaryGenerationFailed("The current summary version is unavailable.")
 
     approval_event = repository.get_approval(provider_id, summary.id)
-    approved_version = (
-        repository.get_version_by_id(
-            provider_id, summary.id, approval_event.version_id
-        )
-        if approval_event is not None
-        else None
-    )
+    approved_version = repository.get_approved_version(provider_id, summary.id)
     return SummaryReviewRead(
         id=summary.id,
         client_id=summary.client_id,
