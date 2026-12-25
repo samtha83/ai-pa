@@ -15,6 +15,10 @@ from app.services.session_input import (
 	list_session_inputs,
 )
 from app.services.summary_generation import generate_summary_draft
+from app.services.summary_orchestration import (
+	resume_summary_workflow,
+	start_summary_workflow,
+)
 from app.services.summary_review import (
 	approve_summary,
 	create_summary_review,
@@ -43,6 +47,8 @@ __all__ = [
 	"list_summary_versions",
 	"regenerate_summary_draft",
 	"reject_summary",
+	"resume_summary_workflow",
+	"start_summary_workflow",
 	"update_summary_draft",
 	"update_client",
 	"update_provider_preferences",

@@ -33,6 +33,14 @@ from app.services.summary_review import (
     update_summary_draft,
 )
 from app.services.summary_generation import OpenAISummaryGenerator
+from app.repositories import SummaryRepository
+from app.services.summary_orchestration import (
+    SummaryWorkflowDecisionInvalid,
+    SummaryWorkflowNotFound,
+    SummaryWorkflowProviderMismatch,
+    resume_summary_workflow,
+    start_summary_workflow,
+)
 
 
 router = APIRouter()
@@ -71,6 +79,38 @@ def create_summary_draft(
     if draft is None:
         raise HTTPException(status_code=404, detail="Session input not found.")
     return draft
+
+
+@router.post(
+    "/session-inputs/{session_input_id}/summary-workflow",
+    response_model=SummaryReviewRead,
+    status_code=201,
+)
+def start_saved_summary_workflow(
+    session_input_id: str,
+    current_provider: dict[str, str] = Depends(get_current_provider),
+    session: Session = Depends(get_db_session),
+    generator: SummaryDraftGenerator = Depends(get_summary_generator),
+) -> SummaryReviewRead:
+    try:
+        summary, _workflow_id = start_summary_workflow(
+            session,
+            current_provider["provider_id"],
+            session_input_id,
+            generator,
+        )
+    except SummaryGenerationNotConfigured as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except SummarySourceTooLarge as exc:
+        raise HTTPException(status_code=413, detail=str(exc)) from exc
+    except SummarySourceUnavailable as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except SummaryGenerationFailed as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    if summary is None:
+        raise HTTPException(status_code=404, detail="Session input not found.")
+    return summary
 
 
 @router.get(
@@ -229,12 +269,33 @@ def reject_saved_summary(
     session: Session = Depends(get_db_session),
 ) -> SummaryReviewRead:
     try:
-        summary = reject_summary(
-            session,
-            current_provider["provider_id"],
-            summary_id,
-            payload.expected_version,
+        repository = SummaryRepository(session)
+        workflow = repository.get_workflow(
+            current_provider["provider_id"], summary_id
         )
+        if workflow is not None:
+            summary = resume_summary_workflow(
+                session,
+                current_provider["provider_id"],
+                summary_id,
+                payload.expected_version,
+                "reject",
+            )
+        elif repository.get_workflow_by_summary(summary_id) is not None:
+            raise SummaryWorkflowProviderMismatch(
+                "The decision provider does not own this summary workflow."
+            )
+        else:
+            summary = reject_summary(
+                session,
+                current_provider["provider_id"],
+                summary_id,
+                payload.expected_version,
+            )
+    except SummaryWorkflowDecisionInvalid as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except SummaryWorkflowProviderMismatch as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except SummaryInvalidTransition as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except SummaryVersionConflict as exc:
@@ -255,12 +316,33 @@ def approve_saved_summary(
     session: Session = Depends(get_db_session),
 ) -> SummaryReviewRead:
     try:
-        summary = approve_summary(
-            session,
-            current_provider["provider_id"],
-            summary_id,
-            payload.expected_version,
+        repository = SummaryRepository(session)
+        workflow = repository.get_workflow(
+            current_provider["provider_id"], summary_id
         )
+        if workflow is not None:
+            summary = resume_summary_workflow(
+                session,
+                current_provider["provider_id"],
+                summary_id,
+                payload.expected_version,
+                "approve",
+            )
+        elif repository.get_workflow_by_summary(summary_id) is not None:
+            raise SummaryWorkflowProviderMismatch(
+                "The decision provider does not own this summary workflow."
+            )
+        else:
+            summary = approve_summary(
+                session,
+                current_provider["provider_id"],
+                summary_id,
+                payload.expected_version,
+            )
+    except SummaryWorkflowDecisionInvalid as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except SummaryWorkflowProviderMismatch as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except SummaryInvalidTransition as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except SummaryVersionConflict as exc:

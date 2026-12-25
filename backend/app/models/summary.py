@@ -114,6 +114,27 @@ class SummaryVersion(Base):
     )
 
 
+class SummaryWorkflow(Base):
+    __tablename__ = "summary_workflows"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["summary_id", "provider_id"],
+            ["summaries.id", "summaries.provider_id"],
+            name="fk_summary_workflows_summary_provider",
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("summary_id", name="uq_summary_workflows_summary"),
+    )
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=lambda: uuid4().hex)
+    summary_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    provider_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    workflow_id: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
 class SummaryApprovalEvent(Base):
     __tablename__ = "summary_approval_events"
     __table_args__ = (

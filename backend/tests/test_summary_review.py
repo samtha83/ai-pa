@@ -228,6 +228,151 @@ def test_summary_review_edits_approve_and_retain_version_audit(
     assert audit_events[0].version_id == approved.approved_version.id
 
 
+def test_summary_workflow_pauses_and_resumes_with_approval(
+    review_environment: tuple[Session, str, str],
+):
+    from app.services.summary_orchestration import (
+        reset_summary_workflow_checkpoints,
+        resume_summary_workflow,
+        start_summary_workflow,
+    )
+
+    reset_summary_workflow_checkpoints()
+    session, source_id, provider_id = review_environment
+    draft, workflow_id = start_summary_workflow(
+        session,
+        provider_id,
+        source_id,
+        StubGenerator(),
+    )
+
+    assert draft is not None
+    assert draft.status == "draft"
+    assert draft.current_version == 1
+    assert workflow_id
+
+    approved = resume_summary_workflow(
+        session,
+        provider_id,
+        draft.id,
+        1,
+        "approve",
+    )
+    assert approved is not None
+    assert approved.status == "approved"
+    assert approved.approved_by == provider_id
+
+
+def test_summary_workflow_rejection_and_provider_isolation(
+    review_environment: tuple[Session, str, str],
+):
+    from app.services.summary_orchestration import (
+        SummaryWorkflowProviderMismatch,
+        reset_summary_workflow_checkpoints,
+        resume_summary_workflow,
+        start_summary_workflow,
+    )
+
+    reset_summary_workflow_checkpoints()
+    session, source_id, provider_id = review_environment
+    draft, _workflow_id = start_summary_workflow(
+        session,
+        provider_id,
+        source_id,
+        StubGenerator(),
+    )
+    assert draft is not None
+
+    with pytest.raises(SummaryWorkflowProviderMismatch):
+        resume_summary_workflow(
+            session,
+            "review-provider-b",
+            draft.id,
+            1,
+            "approve",
+        )
+
+    rejected = resume_summary_workflow(
+        session,
+        provider_id,
+        draft.id,
+        1,
+        "reject",
+    )
+    assert rejected is not None
+    assert rejected.status == "rejected"
+
+
+def test_summary_workflow_rejects_invalid_decision(
+    review_environment: tuple[Session, str, str],
+):
+    from app.services.summary_orchestration import (
+        SummaryWorkflowDecisionInvalid,
+        reset_summary_workflow_checkpoints,
+        resume_summary_workflow,
+        start_summary_workflow,
+    )
+
+    reset_summary_workflow_checkpoints()
+    session, source_id, provider_id = review_environment
+    draft, _workflow_id = start_summary_workflow(
+        session,
+        provider_id,
+        source_id,
+        StubGenerator(),
+    )
+    assert draft is not None
+
+    with pytest.raises(SummaryWorkflowDecisionInvalid):
+        resume_summary_workflow(
+            session,
+            provider_id,
+            draft.id,
+            1,
+            "invalid",  # type: ignore[arg-type]
+        )
+
+
+def test_summary_workflow_rejects_invalid_and_repeated_decisions(
+    review_environment: tuple[Session, str, str],
+):
+    from app.services.summary_orchestration import (
+        SummaryWorkflowDecisionInvalid,
+        reset_summary_workflow_checkpoints,
+        resume_summary_workflow,
+        start_summary_workflow,
+    )
+
+    reset_summary_workflow_checkpoints()
+    session, source_id, provider_id = review_environment
+    draft, _workflow_id = start_summary_workflow(
+        session,
+        provider_id,
+        source_id,
+        StubGenerator(),
+    )
+    assert draft is not None
+
+    rejected = resume_summary_workflow(
+        session,
+        provider_id,
+        draft.id,
+        1,
+        "reject",
+    )
+    assert rejected is not None
+    assert rejected.status == "rejected"
+
+    with pytest.raises(SummaryWorkflowDecisionInvalid):
+        resume_summary_workflow(
+            session,
+            provider_id,
+            draft.id,
+            1,
+            "approve",
+        )
+
+
 def test_rejected_draft_can_be_regenerated_as_a_new_version(
     review_environment: tuple[Session, str, str],
 ):

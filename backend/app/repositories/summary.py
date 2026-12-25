@@ -8,6 +8,7 @@ from app.models import (
     Summary,
     SummaryApprovalEvent,
     SummaryVersion,
+    SummaryWorkflow,
 )
 
 
@@ -81,6 +82,41 @@ class SummaryRepository:
                 Summary.id == summary_id,
                 Summary.provider_id == provider_id,
             )
+        )
+
+    def create_workflow(
+        self,
+        provider_id: str,
+        summary_id: str,
+        workflow_id: str,
+    ) -> SummaryWorkflow:
+        workflow = SummaryWorkflow(
+            provider_id=provider_id,
+            summary_id=summary_id,
+            workflow_id=workflow_id,
+        )
+        self.session.add(workflow)
+        self.session.commit()
+        return workflow
+
+    def get_workflow(
+        self,
+        provider_id: str,
+        summary_id: str,
+    ) -> SummaryWorkflow | None:
+        return self.session.scalar(
+            select(SummaryWorkflow).where(
+                SummaryWorkflow.summary_id == summary_id,
+                SummaryWorkflow.provider_id == provider_id,
+            )
+        )
+
+    def get_workflow_by_summary(
+        self,
+        summary_id: str,
+    ) -> SummaryWorkflow | None:
+        return self.session.scalar(
+            select(SummaryWorkflow).where(SummaryWorkflow.summary_id == summary_id)
         )
 
     def list_for_client(self, provider_id: str, client_id: str) -> list[Summary]:
