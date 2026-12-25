@@ -2,7 +2,7 @@
 
 ## Status
 
-Not Started
+Complete
 
 ## Goals
 
@@ -14,6 +14,14 @@ Not Started
 
 ## History
 
+- Completed: Backend Summary Orchestration
+  - Started from `context/features/phase3-feature6-summary-orchestration.md`.
+  - Added LangGraph orchestration for summary draft generation, persistence, provider approval checkpoints, and explicit approval/rejection resume paths.
+  - Added SQLite-backed checkpoint persistence and a durable summary-workflow registry with provider isolation.
+  - Added migration `0007_summary_workflow_checkpoints`, workflow/API regression coverage, invalid-decision and repeated-resume checks, and cross-provider denial.
+  - Focused summary/repository tests: 19 passed.
+  - Full backend suite: 90 passed.
+  - Migration upgrade/downgrade/upgrade round trip and `git diff --check` passed.
 - Completed: Client Model
   - Started from `context/features/phase2-feature3-client-model.md`.
   - Added provider-owned client persistence, an Alembic migration, payload schemas, provider-scoped repository/service methods, and authenticated list/create/detail/update routes.
