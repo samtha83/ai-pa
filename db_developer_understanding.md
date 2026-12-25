@@ -48,3 +48,10 @@ INFO  [alembic.runtime.migration] Context impl SQLiteImpl.
 INFO  [alembic.runtime.migration] Will assume non-transactional DDL.
 0004_clients (head)
 (.venv) samtha17@samthareddy:~/projects/new-ai-pa/ai-pa/backend$ 
+
+
+# to test connections run this script
+
+/home/samtha17/projects/new-ai-pa/ai-pa/backend/test_local_dbconnect.sh
+you need be under folder ~/projects/new-ai-pa/ai-pa$ before running this file
+>./backend/test_local_dbconnect.sh
